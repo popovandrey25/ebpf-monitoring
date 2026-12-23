@@ -1,0 +1,10 @@
+#!/usr/bin/env bash
+set -euo pipefail
+cd "$(dirname "$0")/.."
+k=scripts/k
+"$k" -n shop rollout status deploy/orders --timeout=60s
+old=$("$k" -n shop get pods -l app=orders -o jsonpath='{.items[0].metadata.name}')
+echo "Удаляем одну реплику: $old"
+"$k" -n shop delete pod "$old" --timeout=60s
+"$k" -n shop rollout status deploy/orders --timeout=90s
+"$k" -n shop get pods -l app=orders

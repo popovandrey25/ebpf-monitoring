@@ -1,0 +1,23 @@
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: load
+spec:
+  backoffLimit: 0
+  activeDeadlineSeconds: 300
+  template:
+    spec:
+      automountServiceAccountToken: false
+      restartPolicy: Never
+      containers:
+        - name: k6
+          image: grafana/k6:1.5.0
+          args: [run, --quiet, /test/load.js]
+          env:
+            - {name: K6_NO_USAGE_REPORT, value: "true"}
+          volumeMounts:
+            - name: test
+              mountPath: /test
+      volumes:
+        - name: test
+          configMap: {name: load}

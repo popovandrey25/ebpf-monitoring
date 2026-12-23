@@ -1,0 +1,9 @@
+#!/usr/bin/env bash
+set -euo pipefail
+cd "$(dirname "$0")/.."
+for name in postgres users orders gateway; do
+    scripts/k -n shop rollout status "deployment/$name" --timeout=120s
+done
+for name in ds/beyla deployment/prometheus deployment/grafana; do
+    scripts/k -n telemetry rollout status "$name" --timeout=120s
+done

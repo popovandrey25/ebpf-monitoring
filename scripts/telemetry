@@ -1,0 +1,29 @@
+#!/usr/bin/env bash
+set -euo pipefail
+cd "$(dirname "$0")/.."
+config() {
+    scripts/k -n telemetry create configmap "$1" --from-file="monitoring/$2" --dry-run=client -o yaml |
+        scripts/k apply -f -
+}
+config prometheus prometheus.yml
+config datasources datasource.yaml
+config dashboards provider.yaml
+config panels shop.json
+config load load.js
+scripts/k -n telemetry apply -f k8s/monitoring.yaml
+# Перезапускаем только те компоненты, чьи файлы настроек изменились.
+for component in ds/beyla deploy/prometheus deploy/grafana; do
+    case $component in
+        ds/beyla) files=(monitoring/beyla.yml) ;;
+        deploy/prometheus) files=(monitoring/prometheus.yml) ;;
+        deploy/grafana) files=(monitoring/*.yaml monitoring/shop.json) ;;
+    esac
+    digest=$(sha256sum "${files[@]}" | sha256sum | cut -d' ' -f1)
+    previous=$(scripts/k -n telemetry get "$component" -o jsonpath='{.metadata.annotations.lab\.mai/config}')
+    if [[ "$previous" != "$digest" ]]; then
+        if [[ -n "$previous" ]]; then
+            scripts/k -n telemetry rollout restart "$component"
+        fi
+        scripts/k -n telemetry annotate "$component" "lab.mai/config=$digest" --overwrite
+    fi
+done

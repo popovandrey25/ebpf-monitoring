@@ -1,0 +1,10 @@
+discovery:
+  instrument:
+    - k8s_namespace: shop
+      open_ports: "8000"
+attributes:
+  kubernetes:
+    enable: "true"
+prometheus_export:
+  port: 9090
+  features: [application]

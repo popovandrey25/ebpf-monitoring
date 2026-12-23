@@ -1,0 +1,36 @@
+#!/usr/bin/env bash
+set -euo pipefail
+cd "$(dirname "$0")/.."
+export KUBECONFIG="$PWD/.state/kubeconfig"
+cluster=mai-ebpf
+node=$cluster-control-plane
+# Бережём чужой кластер даже при совпадении имени.
+clusters=$(.bin/kind get clusters)
+if grep -Fxq "$cluster" <<< "$clusters"; then
+    id=$(docker inspect --format '{{.Id}}' "$node")
+    if [[ ! -f .state/owned || $(cat .state/owned) != "$id" ]]; then
+        echo "Кластер $cluster создан вне этого проекта. Остановка." >&2
+        exit 1
+    fi
+    if [[ $1 == down ]]; then
+        .bin/kind delete cluster --name "$cluster" --kubeconfig "$KUBECONFIG"
+        exit
+    fi
+    .bin/kind export kubeconfig --name "$cluster" --kubeconfig "$KUBECONFIG"
+elif [[ $1 == down ]]; then
+    echo "Кластер уже удалён."
+    exit
+else
+    .bin/kind create cluster --name "$cluster" --config k8s/kind.yaml --kubeconfig "$KUBECONFIG" --wait 150s
+    docker inspect --format '{{.Id}}' "$node" > .state/owned
+fi
+
+# Берём теги из манифестов. Импорт для одной архитектуры обходит проблему
+# --all-platforms при неполном локальном OCI-индексе в Docker с containerd.
+mapfile -t images < <(awk '$1=="image:" {print $2}' k8s/*.yaml | sort -u)
+docker build -t mai-ebpf-app:lab app
+for image in "${images[@]}"; do
+    docker image inspect "$image" >/dev/null 2>&1 || docker pull "$image"
+done
+docker image save --platform linux/amd64 "${images[@]}" |
+    docker exec -i "$node" ctr -n k8s.io images import --platform linux/amd64 --digests - >.state/import.log

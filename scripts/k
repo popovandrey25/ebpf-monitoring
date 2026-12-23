@@ -1,0 +1,5 @@
+#!/usr/bin/env bash
+set -eu
+cd "$(dirname "$0")/.."
+export NO_PROXY=127.0.0.1,localhost no_proxy=127.0.0.1,localhost
+exec .bin/kubectl --kubeconfig="$PWD/.state/kubeconfig" --context=kind-mai-ebpf "$@"

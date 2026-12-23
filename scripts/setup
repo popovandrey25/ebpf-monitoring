@@ -1,0 +1,29 @@
+#!/usr/bin/env bash
+set -euo pipefail
+cd "$(dirname "$0")/.."
+mkdir -p .bin .state
+for tool in docker curl sha256sum python3; do
+    command -v "$tool" >/dev/null || { echo "Требуется $tool"; exit 1; }
+done
+[[ $(uname -sm) == 'Linux x86_64' && -r /sys/kernel/btf/vmlinux ]] ||
+    { echo "Стенд рассчитан на Linux x86_64 с BTF."; exit 1; }
+docker info >/dev/null
+download() {
+    local file=$1 url=$2 digest
+    digest=$(curl -fsSL --retry 3 "$3" | awk 'NR==1 {print $1}')
+    [[ $digest =~ ^[a-f0-9]{64}$ ]]
+    curl -fsSL --retry 3 "$url" -o "$file.download"
+    echo "$digest  $file.download" | sha256sum --check -
+    chmod +x "$file.download"
+    mv -f "$file.download" "$file"
+}
+if [[ ! -x .bin/kind ]]; then
+    url=https://github.com/kubernetes-sigs/kind/releases/download/v0.31.0/kind-linux-amd64
+    download .bin/kind "$url" "$url.sha256sum"
+fi
+if [[ ! -x .bin/kubectl ]]; then
+    url=https://dl.k8s.io/release/v1.35.0/bin/linux/amd64/kubectl
+    download .bin/kubectl "$url" "$url.sha256"
+fi
+.bin/kind version
+.bin/kubectl version --client

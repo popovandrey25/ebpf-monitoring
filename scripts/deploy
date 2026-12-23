@@ -1,0 +1,20 @@
+#!/usr/bin/env bash
+set -euo pipefail
+cd "$(dirname "$0")/.."
+k=scripts/k
+for ns in shop telemetry; do
+    "$k" create namespace "$ns" --dry-run=client -o yaml | "$k" apply -f -
+done
+if ! "$k" -n shop get secret database >/dev/null 2>&1; then
+    python3 -c 'import secrets,sys; sys.stdout.write(secrets.token_hex(16))' |
+        "$k" -n shop create secret generic database --from-file=password=/dev/stdin
+fi
+"$k" -n shop apply -f k8s/postgres.yaml
+build=$(docker image inspect --format '{{.Id}}' mai-ebpf-app:lab)
+for file in orders users gateway; do
+    sed "s|lab.mai/build: \"local\"|lab.mai/build: \"$build\"|" "k8s/$file.yaml" |
+        "$k" -n shop apply -f -
+done
+"$k" -n telemetry create configmap beyla --from-file=monitoring/beyla.yml --dry-run=client -o yaml |
+    "$k" apply -f -
+"$k" -n telemetry apply -f k8s/beyla.yaml

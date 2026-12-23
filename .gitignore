@@ -1,0 +1,28 @@
+.bin/
+.state/
+.env
+.venv/
+__pycache__/
+*.py[cod]
+.idea/
+.vscode/
+
+# Локальные настройки и ключи
+.env.*
+!.env.example
+kubeconfig
+*.key
+*.pem
+*.log
+
+# Файлы за пределами демонстрационного проекта
+ChatExport_*/
+*.pptx
+*.ppt
+*.odp
+*.mp4
+*.mov
+*.m4a
+*.wav
+*.mp3
+docs/talk.md

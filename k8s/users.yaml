@@ -1,0 +1,44 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: users
+spec:
+  selector: {app: users}
+  ports:
+    - port: 8000
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: users
+spec:
+  replicas: 1
+  selector:
+    matchLabels: {app: users}
+  template:
+    metadata:
+      annotations: {lab.mai/build: "local"}
+      labels: {app: users}
+    spec:
+      automountServiceAccountToken: false
+      containers:
+        - name: users
+          image: mai-ebpf-app:lab
+          imagePullPolicy: Never
+          args: ["users:app"]
+          env:
+            - name: DB_PASSWORD
+              valueFrom:
+                secretKeyRef: {name: database, key: password}
+            - name: DATABASE_URL
+              value: "postgresql://postgres:$(DB_PASSWORD)@postgres:5432/postgres"
+          ports:
+            - containerPort: 8000
+          readinessProbe:
+            tcpSocket: {port: 8000}
+            periodSeconds: 2
+          securityContext:
+            allowPrivilegeEscalation: false
+            runAsNonRoot: true
+            capabilities:
+              drop: ["ALL"]
